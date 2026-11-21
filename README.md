@@ -1,73 +1,67 @@
-# Welcome to your Lovable project
+# PlagioDetect — Détection de plagiat en contexte académique
 
-## Project info
+Plateforme web qui permet aux enseignants de vérifier l'originalité des rapports déposés par les étudiants. Chaque rapport est comparé à un corpus de référence et reçoit des scores de similarité lexicale, structurelle et sémantique, complétés par un modèle d'apprentissage profond.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+Projet tutoré réalisé en trinôme à l'ISGA Rabat (2e année du cycle ingénieur, 2025-2026).
 
-## How can I edit this code?
+## Architecture
 
-There are several ways of editing your application.
+```
+Front-end React  ──>  API REST PHP  ──>  MySQL
+                          │
+                          └──>  Service du modèle (Python, Flask) : POST /predict
+```
 
-**Use Lovable**
+| Partie | Dossier | Technologies |
+| --- | --- | --- |
+| Front-end | racine (`src/`) | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
+| API REST | `api/` | PHP 8, authentification JWT (HS256), PDO |
+| Base de données | `database/` | MySQL (utilisateurs, promotions, modules, projets, rapports, analyses, notifications) |
+| Modèle | `model/` | Python, PyTorch, Transformers (DistilBERT), Sentence-Transformers, Flask |
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Fonctionnalités
 
-Changes made via Lovable will be committed automatically to this repo.
+- **Étudiant** : consultation des modules et projets, dépôt des rapports, suivi des résultats.
+- **Enseignant** : gestion des projets, ouverture, validation ou rejet des dépôts, lancement d'une analyse de plagiat, statistiques.
+- **Administrateur** : gestion des étudiants, enseignants, promotions et modules ; configuration de l'adresse du service du modèle.
+- Notifications, interface bilingue, thème clair et sombre.
 
-**Use your preferred IDE**
+## Analyse de plagiat
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+Le service du modèle compare le texte d'un rapport aux documents du corpus **PAN 2011** (11 093 documents sources) :
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+1. **Préfiltrage** : sélection des 10 documents les plus proches par indice de Jaccard.
+2. **Scores détaillés** sur chaque candidat :
+   - sémantique : similarité cosinus des embeddings `all-MiniLM-L6-v2` ;
+   - structurel : `SequenceMatcher` ;
+   - lexical : coefficient de Dice sur les mots ;
+   - modèle : probabilité de plagiat d'un DistilBERT affiné sur des paires de textes.
+3. **Score global** pondéré : 35 % sémantique, 30 % modèle, 20 % structurel, 15 % lexical, pénalisé pour les textes très courts.
 
-Follow these steps:
+L'API PHP appelle `POST /predict` et enregistre les scores en base.
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+## Installation locale
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+**Base de données et API** (XAMPP ou équivalent)
 
-# Step 3: Install the necessary dependencies.
-npm i
+```bash
+# 1. Importer le schéma
+mysql -u root < database/plagiodetect_schema.sql
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# 2. Placer le dossier api/ dans le serveur web : http://localhost/plagiodetect/api
+cp api/config/secrets.example.php api/config/secrets.php   # puis définir JWT_SECRET
+```
+
+**Front-end**
+
+```bash
+npm install
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+**Service du modèle** : voir [`model/README.md`](model/README.md), puis renseigner son adresse dans la configuration administrateur.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Limites
 
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- Projet académique : la comparaison se fait uniquement avec le corpus PAN 2011, sans recherche de sources en ligne.
+- Le service du modèle a été exécuté sur Google Colab (GPU), exposé temporairement par un tunnel ; il n'est pas déployé en continu.

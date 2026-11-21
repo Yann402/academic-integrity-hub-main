@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets de l'API (modèle : api/config/secrets.example.php)
+api/config/secrets.php
+# Rapports déposés par les utilisateurs
+api/uploads/reports/*
+!api/uploads/reports/.gitkeep
+# Poids du modèle et corpus (trop volumineux pour Git)
+model/checkpoint*/
+*.7z
+*.safetensors
+pan-plagiarism-corpus-2011*
